@@ -2091,7 +2091,7 @@ function salvarEdicaoCliente() {
         const dataNovaObj = new Date(partesNova[0], partesNova[1] - 1, partesNova[2]);
         const novaDataFormatadaStr = `${partesNova[2]}/${partesNova[1]}/${partesNova[0]}`;
 
-        // Lógica de segurança para data "vencido"
+        // Lógica de segurança para extrair a data antiga
         let dataAntigaObj;
         if (clienteAnterior.data === "vencido" || !clienteAnterior.data.includes('/')) {
             dataAntigaObj = new Date();
@@ -2100,10 +2100,24 @@ function salvarEdicaoCliente() {
             dataAntigaObj = new Date(partesAntiga[2], partesAntiga[1] - 1, partesAntiga[0]);
         }
 
+        // 💡 CORREÇÃO PARA CLIENTES VENCIDOS:
+        // Se a data antiga já passou, a base para o cálculo da renovação passa a ser HOJE
+        const hoje = new Date();
+        hoje.setHours(0, 0, 0, 0);
+
+        if (dataAntigaObj < hoje) {
+            dataAntigaObj = new Date(hoje);
+        }
+
         // 1. Verificação de Renovação e Proteção de Créditos
         if (clienteAnterior.data !== novaDataFormatadaStr) {
             let diffMeses = (dataNovaObj.getFullYear() - dataAntigaObj.getFullYear()) * 12;
             diffMeses += dataNovaObj.getMonth() - dataAntigaObj.getMonth();
+
+            // Se for do mesmo mês (ex: hoje 24/08 e escolheu 24/09), garante no mínimo 1 mês de cobrança
+            if (diffMeses <= 0 && dataNovaObj > dataAntigaObj) {
+                diffMeses = 1;
+            }
 
             if (diffMeses > 0) {
                 const valorTotal = diffMeses * VALOR_POR_MES;
@@ -2112,16 +2126,16 @@ function salvarEdicaoCliente() {
                 const confirmar = confirm(`Renovação: ${diffMeses} mês(es).\nDescontar ${diffMeses} crédito(s) e somar R$ ${valorTotal.toFixed(2)} ao financeiro?`);
                 
                 if (confirmar) {
-                    // 🔥 IMPLEMENTAÇÃO DA TRAVA: Testa o saldo primeiro
+                    // 🔥 TESTA O SALDO PRIMEIRO
                     if (typeof deduzirCredito === "function") {
                         const temSaldo = deduzirCredito(diffMeses);
                         if (!temSaldo) {
-                            // Se retornar false (sem créditos), para a execução na hora sem salvar nada!
+                            // Sem créditos: aborta a execução sem salvar nada!
                             return; 
                         }
                     }
                     
-                    // Se chegou aqui, é porque tinha saldo e o crédito já foi descontado com sucesso!
+                    // Se chegou aqui, tinha saldo e o crédito foi descontado com sucesso!
                     if (typeof adicionarValorAoFinanceiro === "function") adicionarValorAoFinanceiro(valorTotal);
                     if (typeof registrarClienteRenovadoHoje === "function") registrarClienteRenovadoHoje(novoNome);
                     
@@ -2162,7 +2176,7 @@ function salvarEdicaoCliente() {
                 if (mensagensFeedback.length > 0) {
                     mostrarToast(mensagensFeedback.join(' | '));
                 } else {
-                    mostrarToast("Cliente updated! ✅");
+                    mostrarToast("Cliente atualizado! ✅");
                 }
                 if (typeof atualizarTabelaOrdenada === "function") atualizarTabelaOrdenada();
                 if (typeof exibirClientesRenovadosHoje === "function") exibirClientesRenovadosHoje();
