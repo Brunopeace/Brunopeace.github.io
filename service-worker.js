@@ -4,7 +4,7 @@
 self.addEventListener('install', (event) => {
   self.skipWaiting(); // força ativação imediata
 
-  const CACHE_NAME = 'gerenciador-de-clientes-v51';
+  const CACHE_NAME = 'gerenciador-de-clientes-v52';
   const urlsToCache = [
       '/',
       '/index.html',
