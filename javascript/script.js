@@ -546,28 +546,11 @@ async function adicionarCliente() {
     }
 
     const partes = dataRaw.split('-');
-    const dataSelecionada = new Date(partes[0], partes[1] - 1, partes[2]); 
     
     const hoje = new Date();
     hoje.setHours(0, 0, 0, 0);
 
-    let diffMeses = (dataSelecionada.getFullYear() - hoje.getFullYear()) * 12;
-    diffMeses += dataSelecionada.getMonth() - hoje.getMonth();
-
-    let mesesParaCobrar = diffMeses + 1;
-    if (mesesParaCobrar <= 0) mesesParaCobrar = 1;
-
-    // 🔥 TRAVA DE CRÉDITO: Valida e desconta o saldo ANTES de salvar qualquer dado
-    if (typeof deduzirCredito === "function") {
-        const temSaldo = deduzirCredito(mesesParaCobrar);
-        if (!temSaldo) {
-            // Se retornar false (sem saldo), o toast de erro já foi disparado dentro de deduzirCredito.
-            // Paramos a execução aqui e o cliente NÃO é salvo.
-            return; 
-        }
-    }
-
-    // Se chegou aqui, significa que o usuário tinha saldo e o crédito já foi debitado com sucesso!
+    // 1. Calcula a data de vencimento (soma +1 mês à data informada)
     const dataVencimento = new Date(partes[0], partes[1] - 1, partes[2]);
     dataVencimento.setMonth(dataVencimento.getMonth() + 1);
 
@@ -576,6 +559,27 @@ async function adicionarCliente() {
     const ano = dataVencimento.getFullYear();
     const dataVencimentoFormatada = `${dia}/${mes}/${ano}`;
 
+    // 2. VERIFICAÇÃO DE COBRANÇA:
+    // Só deve cobrar créditos se o vencimento for no FUTURO (maior que HOJE)
+    let mesesParaCobrar = 0;
+
+    if (dataVencimento > hoje) {
+        let diffMeses = (dataVencimento.getFullYear() - hoje.getFullYear()) * 12;
+        diffMeses += dataVencimento.getMonth() - hoje.getMonth();
+        
+        mesesParaCobrar = diffMeses <= 0 ? 1 : diffMeses;
+
+        // 🔥 TRAVA DE CRÉDITO: Testa e desconta o saldo apenas se a data for futura
+        if (typeof deduzirCredito === "function") {
+            const temSaldo = deduzirCredito(mesesParaCobrar);
+            if (!temSaldo) {
+                // Sem saldo: aborta o cadastro e não salva o cliente
+                return; 
+            }
+        }
+    }
+
+    // 3. Monta e salva o cliente (seja ativo ou vencido)
     const novoCliente = {
         nome: nomeNormalizado,
         telefone: telefone,
@@ -583,13 +587,16 @@ async function adicionarCliente() {
         hora: hora 
     };
 
-    // Agora sim, salva com segurança sabendo que foi pago
     clientes.push(novoCliente);
     salvarClientes(clientes);
 
     atualizarDataNoFirebase(novoCliente)
         .then(() => {
-            mostrarToast(`Cadastrado: ${mesesParaCobrar} mês(es) cobrados! ✅`, "success");
+            if (mesesParaCobrar > 0) {
+                mostrarToast(`Cadastrado: ${mesesParaCobrar} mês(es) cobrados! ✅`, "success");
+            } else {
+                mostrarToast("Cliente cadastrado como VENCIDO (Nenhum crédito cobrado) ⚠️", "warning");
+            }
             
             setTimeout(() => {
                 window.location.reload(); 
