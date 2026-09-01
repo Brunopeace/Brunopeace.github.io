@@ -2094,7 +2094,6 @@ function salvarEdicaoCliente() {
         const dataNovaObj = new Date(partesNova[0], partesNova[1] - 1, partesNova[2]);
         const novaDataFormatadaStr = `${partesNova[2]}/${partesNova[1]}/${partesNova[0]}`;
 
-        // Extrai a data antiga cadastrada no cliente
         let dataAntigaObj;
         if (clienteAnterior.data === "vencido" || !clienteAnterior.data.includes('/')) {
             dataAntigaObj = new Date();
@@ -2103,11 +2102,26 @@ function salvarEdicaoCliente() {
             dataAntigaObj = new Date(partesAntiga[2], partesAntiga[1] - 1, partesAntiga[0]);
         }
 
+        const hoje = new Date();
+        hoje.setHours(0, 0, 0, 0);
+
         // 1. Verificação de Alteração na Data
         if (clienteAnterior.data !== novaDataFormatadaStr) {
-            // 💡 CORREÇÃO: Compara os meses da data antiga original com a nova data
-            let diffMeses = (dataNovaObj.getFullYear() - dataAntigaObj.getFullYear()) * 12;
-            diffMeses += dataNovaObj.getMonth() - dataAntigaObj.getMonth();
+            
+            // 💡 BASE DE CÁLCULO INTELIGENTE:
+            // Se o cliente já venceu (data antiga < hoje), usa HOJE como referência para não acumular meses passados
+            let dataReferencia = new Date(dataAntigaObj);
+            if (dataReferencia < hoje) {
+                dataReferencia = new Date(hoje);
+            }
+
+            let diffMeses = (dataNovaObj.getFullYear() - dataReferencia.getFullYear()) * 12;
+            diffMeses += dataNovaObj.getMonth() - dataReferencia.getMonth();
+
+            // Garantia para renovações no mesmo mês ou seleções futuras curtas
+            if (diffMeses <= 0 && dataNovaObj > dataReferencia) {
+                diffMeses = 1;
+            }
 
             if (diffMeses > 0) {
                 const valorTotal = diffMeses * VALOR_POR_MES;
@@ -2129,7 +2143,6 @@ function salvarEdicaoCliente() {
                     return;
                 }
             } else {
-                // Altera apenas o dia/vencimento dentro do mesmo mês/ano ou mes retroativo sem cobrar
                 mensagensFeedback.push("Data de vencimento alterado");
             }
         }
