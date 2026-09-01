@@ -527,6 +527,8 @@ async function adicionarCliente() {
     const dataInput = document.getElementById('inputData');
     const horaInput = document.getElementById('inputHora'); 
 
+    const VALOR_CONFIGURADO = parseFloat(localStorage.getItem("valor_mensalidade_personalizado")) || 9.00;
+
     const nome = nomeInput.value.trim();
     const telefone = telefoneInput.value.trim();
     const dataRaw = dataInput.value; 
@@ -550,7 +552,6 @@ async function adicionarCliente() {
     const hoje = new Date();
     hoje.setHours(0, 0, 0, 0);
 
-    // 1. Calcula a data de vencimento (soma +1 mês à data informada)
     const dataVencimento = new Date(partes[0], partes[1] - 1, partes[2]);
     dataVencimento.setMonth(dataVencimento.getMonth() + 1);
 
@@ -559,8 +560,6 @@ async function adicionarCliente() {
     const ano = dataVencimento.getFullYear();
     const dataVencimentoFormatada = `${dia}/${mes}/${ano}`;
 
-    // 2. VERIFICAÇÃO DE COBRANÇA:
-    // Só deve cobrar créditos se o vencimento for no FUTURO (maior que HOJE)
     let mesesParaCobrar = 0;
 
     if (dataVencimento > hoje) {
@@ -569,17 +568,12 @@ async function adicionarCliente() {
         
         mesesParaCobrar = diffMeses <= 0 ? 1 : diffMeses;
 
-        // 🔥 TRAVA DE CRÉDITO: Testa e desconta o saldo apenas se a data for futura
         if (typeof deduzirCredito === "function") {
             const temSaldo = deduzirCredito(mesesParaCobrar);
-            if (!temSaldo) {
-                // Sem saldo: aborta o cadastro e não salva o cliente
-                return; 
-            }
+            if (!temSaldo) return; 
         }
     }
 
-    // 3. Monta e salva o cliente (seja ativo ou vencido)
     const novoCliente = {
         nome: nomeNormalizado,
         telefone: telefone,
@@ -590,10 +584,12 @@ async function adicionarCliente() {
     clientes.push(novoCliente);
     salvarClientes(clientes);
 
+    const valorCobrado = mesesParaCobrar * VALOR_CONFIGURADO;
+
     atualizarDataNoFirebase(novoCliente)
         .then(() => {
             if (mesesParaCobrar > 0) {
-                mostrarToast(`Cadastrado: ${mesesParaCobrar} mês(es) cobrados! ✅`, "success");
+                mostrarToast(`Cliente cadastrado! +R$ ${valorCobrado.toFixed(2)}`, "success");
             } else {
                 mostrarToast("Cliente cadastrado como VENCIDO (Nenhum crédito cobrado) ⚠️", "warning");
             }
@@ -2080,7 +2076,7 @@ function salvarEdicaoCliente() {
     const novaDataRaw = document.getElementById("editData").value;
     const novaHora = document.getElementById("editHora").value;
 
-    const VALOR_POR_MES = 9.00;
+    const VALOR_POR_MES = parseFloat(localStorage.getItem("valor_mensalidade_personalizado")) || 9.00;
 
     if (!novoNome || !novoTelefone || !novaDataRaw) {
         mostrarToast("⚠️ Preencha todos os campos!", "#ff9800");
@@ -2098,7 +2094,7 @@ function salvarEdicaoCliente() {
         const dataNovaObj = new Date(partesNova[0], partesNova[1] - 1, partesNova[2]);
         const novaDataFormatadaStr = `${partesNova[2]}/${partesNova[1]}/${partesNova[0]}`;
 
-        // Lógica de segurança para extrair a data antiga
+        // Extrai a data antiga cadastrada no cliente
         let dataAntigaObj;
         if (clienteAnterior.data === "vencido" || !clienteAnterior.data.includes('/')) {
             dataAntigaObj = new Date();
@@ -2107,65 +2103,49 @@ function salvarEdicaoCliente() {
             dataAntigaObj = new Date(partesAntiga[2], partesAntiga[1] - 1, partesAntiga[0]);
         }
 
-        // 💡 CORREÇÃO PARA CLIENTES VENCIDOS:
-        // Se a data antiga já passou, a base para o cálculo da renovação passa a ser HOJE
-        const hoje = new Date();
-        hoje.setHours(0, 0, 0, 0);
-
-        if (dataAntigaObj < hoje) {
-            dataAntigaObj = new Date(hoje);
-        }
-
-        // 1. Verificação de Renovação e Proteção de Créditos
+        // 1. Verificação de Alteração na Data
         if (clienteAnterior.data !== novaDataFormatadaStr) {
+            // 💡 CORREÇÃO: Compara os meses da data antiga original com a nova data
             let diffMeses = (dataNovaObj.getFullYear() - dataAntigaObj.getFullYear()) * 12;
             diffMeses += dataNovaObj.getMonth() - dataAntigaObj.getMonth();
-
-            // Se for do mesmo mês (ex: hoje 24/08 e escolheu 24/09), garante no mínimo 1 mês de cobrança
-            if (diffMeses <= 0 && dataNovaObj > dataAntigaObj) {
-                diffMeses = 1;
-            }
 
             if (diffMeses > 0) {
                 const valorTotal = diffMeses * VALOR_POR_MES;
                 
-                // Janela de confirmação antes de gastar
                 const confirmar = confirm(`Renovação: ${diffMeses} mês(es).\nDescontar ${diffMeses} crédito(s) e somar R$ ${valorTotal.toFixed(2)} ao financeiro?`);
                 
                 if (confirmar) {
-                    // 🔥 TESTA O SALDO PRIMEIRO
                     if (typeof deduzirCredito === "function") {
                         const temSaldo = deduzirCredito(diffMeses);
-                        if (!temSaldo) {
-                            // Sem créditos: aborta a execução sem salvar nada!
-                            return; 
-                        }
+                        if (!temSaldo) return; 
                     }
                     
-                    // Se chegou aqui, tinha saldo e o crédito foi descontado com sucesso!
                     if (typeof adicionarValorAoFinanceiro === "function") adicionarValorAoFinanceiro(valorTotal);
                     if (typeof registrarClienteRenovadoHoje === "function") registrarClienteRenovadoHoje(novoNome);
                     
-                    mensagensFeedback.push(`Renovado (${diffMeses}m): -${diffMeses} Créditos | +R$ ${valorTotal.toFixed(2)} ✅`);
+                    mensagensFeedback.push(`Cliente renovado +R$ ${valorTotal.toFixed(2)}`);
                 } else {
                     mostrarToast("Renovação cancelada! Alterações não foram salvas.", "#f44336");
                     return;
                 }
+            } else {
+                // Altera apenas o dia/vencimento dentro do mesmo mês/ano ou mes retroativo sem cobrar
+                mensagensFeedback.push("Data de vencimento alterado");
             }
         }
 
         // 2. Modificações Adicionais (Nome / Telefone)
         if (nomeAntigo.toLowerCase() !== novoNome) {
-            mensagensFeedback.push("Nome alterado ✅");
+            mensagensFeedback.push("Nome alterado");
             if (typeof removerClienteDoFirebase === "function") removerClienteDoFirebase(nomeAntigo);
             if (typeof registrarClienteAlterado === "function") registrarClienteAlterado(novoNome);
         }
 
         if (clienteAnterior.telefone !== novoTelefone) {
-            mensagensFeedback.push("Telefone alterado ✅");
+            mensagensFeedback.push("Telefone alterado");
         }
 
-        // 3. Montagem do objeto atualizado e persistência dos dados
+        // 3. Montagem do objeto atualizado e persistência
         const clienteAtualizado = {
             nome: novoNome,
             telefone: novoTelefone,
@@ -2177,13 +2157,12 @@ function salvarEdicaoCliente() {
         clientes[clienteIndex] = clienteAtualizado;
         salvarClientes(clientes);
 
-        // Sincroniza com a nuvem (Firebase)
         atualizarDataNoFirebase(clienteAtualizado)
             .then(() => {
                 if (mensagensFeedback.length > 0) {
                     mostrarToast(mensagensFeedback.join(' | '));
                 } else {
-                    mostrarToast("Cliente atualizado! ✅");
+                    mostrarToast("Cliente atualizado!");
                 }
                 if (typeof atualizarTabelaOrdenada === "function") atualizarTabelaOrdenada();
                 if (typeof exibirClientesRenovadosHoje === "function") exibirClientesRenovadosHoje();
@@ -2467,13 +2446,13 @@ function deduzirCredito(meses = 1) {
     const totalDesconto = meses;
     const totalGanho = meses * PRECO_CONFIGURADO;
 
-    // 🛑 Bloqueia se não tiver créditos suficientes
+    // Bloqueia se não tiver créditos suficientes
     if (creditos < totalDesconto) {
         mostrarToast(`❌ Saldo insuficiente! Você precisa de ${totalDesconto} créditos.`, "error");
-        return false; // Retorna falso para avisar o sistema que barrou a operação
+        return false;
     }
 
-    // Se tiver crédito, segue o fluxo normal
+    // Processa o débito
     creditos -= totalDesconto;
     valorAcumulado += totalGanho;
     
@@ -2483,13 +2462,9 @@ function deduzirCredito(meses = 1) {
     if (typeof atualizarDisplayCreditos === "function") {
         atualizarDisplayCreditos(creditos, valorAcumulado);
     }
-    
-    const msg = meses > 1 
-        ? `✅ Renovação de ${meses} meses: -${totalDesconto} créditos e +R$ ${totalGanho.toFixed(2)}` 
-        : `✅ Cliente renovado! +R$ ${PRECO_CONFIGURADO.toFixed(2)}`;
-        
-    mostrarToast(msg, "success");
-    return true; // Retorna verdadeiro (crédito descontado com sucesso!)
+
+    // 🔥 Toast removido daqui para não duplicar com o cadastro/edição
+    return true;
 }
 
 function editarCreditos() {
