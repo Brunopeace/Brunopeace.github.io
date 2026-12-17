@@ -1950,21 +1950,89 @@ window.onclick = function(event) {
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const messaging = firebase.messaging();
 
 async function registrarToken() {
     console.log("🔥 registrarToken() foi chamado!");
 
-    try {
-        const status = await Notification.requestPermission();
+    const idDono = typeof obterIdDono === "function"
+        ? obterIdDono()
+        : localStorage.getItem("id_dono_app");
 
-        if (status !== "granted") {
-            console.warn("❌ Permissão negada");
+    if (!idDono || idDono === "padrao") {
+        console.warn("⚠️ Token não registrado: ID do dono não identificado.");
+        return;
+    }
+
+    try {
+        if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+            console.warn("⚠️ Navegador sem suporte a notificações/Service Worker.");
             return;
         }
 
-        const swFirebase = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+        const status = await Notification.requestPermission();
+        if (status !== "granted") {
+            console.warn("❌ Permissão de notificação negada");
+            return;
+        }
 
+        const swFirebase = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
         console.log("✔ SW Firebase Messaging carregado:", swFirebase);
 
         const token = await messaging.getToken({
@@ -1979,76 +2047,89 @@ async function registrarToken() {
             return;
         }
 
-        salvarTokenNoRealtime(token);
-
-        if (typeof verificarVencimentosENotificar === "function") {
-            verificarVencimentosENotificar();
-        }
-
+        localStorage.setItem("fcm_token_dispositivo", token);
+        await salvarTokenNoRealtime(token, idDono);
     } catch (e) {
         console.error("❌ Erro ao registrar token:", e);
     }
 }
 
-window.addEventListener("load", registrarToken);
+window.addEventListener("load", () => {
+    setTimeout(registrarToken, 800);
+});
 
-function salvarTokenNoRealtime(token) {
-    const idDono = obterIdDono();
-
-    if (!idDono || idDono === "padrao") {
-        console.warn("⚠️ Token não salvo: ID do dono não identificado.");
+async function salvarTokenNoRealtime(token, idDono) {
+    if (!idDono || idDono === "padrao" || !token) {
+        console.warn("⚠️ Token não salvo: dados inválidos.");
         return;
     }
 
-    firebase.database().ref(`usuarios/${idDono}/config/fcm_token`).set({
-        token: token,
-        criadoEm: new Date().toISOString()
-    })
-    .then(() => {
-        console.log("✔ Token vinculado exclusivamente ao seu usuário no Firebase");
-    })
-    .catch((error) => {
+    try {
+        await firebase.database().ref(`usuarios/${idDono}/config/fcmToken`).set(token);
+        console.log(`✔ Token salvo em usuarios/${idDono}/config/fcmToken`);
+    } catch (error) {
         console.error("❌ Erro ao salvar token no usuário:", error);
-    });
-}
-
-function verificarVencimentosENotificar() {
-    const clientes = carregarClientes();
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
-
-    clientes.forEach(cliente => {
-        let dataVencimento;
-        
-        if (typeof cliente.data === 'string' && cliente.data.includes('/')) {
-            const [dia, mes, ano] = cliente.data.split('/');
-            dataVencimento = new Date(ano, mes - 1, dia);
-        } else {
-            dataVencimento = new Date(cliente.data);
-        }
-        dataVencimento.setHours(0, 0, 0, 0);
-
-        const diffMs = dataVencimento - hoje;
-        const diferencaDias = Math.round(diffMs / (1000 * 60 * 60 * 24));
-
-        if (diferencaDias === 2) {
-            enviarNotificacaoLocal(cliente.nome);
-        }
-    });
-}
-
-function enviarNotificacaoLocal(nomeCliente) {
-    if (Notification.permission === "granted") {
-        navigator.serviceWorker.ready.then(registration => {
-            registration.showNotification("Vencimento em 2 dias! ⏳", {
-                body: `O cliente ${nomeCliente} está próximo do vencimento.`,
-                icon: "/img/icon192.png",
-                tag: `vencimento-${nomeCliente}`,
-                renotify: true
-            });
-        });
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function abrirModalEditar(nome, telefone, data, hora) {
     document.getElementById("editNomeAntigo").value = nome;
