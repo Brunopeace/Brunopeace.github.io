@@ -2026,14 +2026,17 @@ async function registrarToken() {
             return;
         }
 
-        const status = await Notification.requestPermission();
+        const status = Notification.permission === "granted"
+            ? "granted"
+            : await Notification.requestPermission();
+
         if (status !== "granted") {
             console.warn("❌ Permissão de notificação negada");
             return;
         }
 
         const swFirebase = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
-        console.log("✔ SW Firebase Messaging carregado:", swFirebase);
+        await navigator.serviceWorker.ready;
 
         const token = await messaging.getToken({
             vapidKey: "BLjysHYuYMCgWcARiaeByArVexcnPcBD5q57wcmqDuLx9fNgJAPfksen9mCE8Df7I_KCPhOPxD57SH6IHWof6qc",
@@ -2041,11 +2044,7 @@ async function registrarToken() {
         });
 
         console.log("🔑 TOKEN GERADO:", token);
-
-        if (!token) {
-            console.warn("⚠️ Firebase não retornou token");
-            return;
-        }
+        if (!token) return;
 
         localStorage.setItem("fcm_token_dispositivo", token);
         await salvarTokenNoRealtime(token, idDono);
@@ -2053,6 +2052,7 @@ async function registrarToken() {
         console.error("❌ Erro ao registrar token:", e);
     }
 }
+
 
 window.addEventListener("load", () => {
     setTimeout(registrarToken, 800);
