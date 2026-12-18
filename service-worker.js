@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gerenciador-de-clientes-v58';
+const CACHE_NAME = 'gerenciador-de-clientes-v59';
 const urlsToCache = [
   '/',
   '/index.html',
