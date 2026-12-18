@@ -1,68 +1,59 @@
-// ===============================
-// FORÇAR O SW NOVO A ASSUMIR O CONTROLE
-// ===============================
+const CACHE_NAME = 'gerenciador-de-clientes-v58';
+const urlsToCache = [
+  '/',
+  '/index.html',
+  '/css/estilo.css',
+  '/img/icon192.png',
+  '/img/icon512.png',
+  '/img/iconpadrao1024.png',
+  '/javascript/script.js'
+];
+
 self.addEventListener('install', (event) => {
-  self.skipWaiting(); // força ativação imediata
-
-  const CACHE_NAME = 'gerenciador-de-clientes-v58';
-  const urlsToCache = [
-      '/',
-      '/index.html',
-      '/css/estilo.css',
-      '/img/icon192.png',
-      '/img/icon512.png',
-      '/img/iconpadrao1024.png',
-      '/javascript/script.js'
-  ];
-
+  self.skipWaiting();
   event.waitUntil(
-      caches.open(CACHE_NAME)
-        .then(cache => {
-            console.log('Service Worker: fazendo cache dos arquivos');
-            return cache.addAll(urlsToCache);
-        })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(urlsToCache))
   );
 });
 
-// ===============================
-// ATIVAÇÃO — REMOVE CACHE ANTIGO E ASSUME CONTROLE
-// ===============================
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-      caches.keys().then((cacheNames) => {
-          return Promise.all(
-              cacheNames.map((cache) => {
-                  if (cache !== 'gerenciador-de-clientes-v3') {
-                      console.log('Service Worker: removendo cache antigo:', cache);
-                      return caches.delete(cache);
-                  }
-              })
-          );
-      })
+    caches.keys()
+      .then((cacheNames) =>
+        Promise.all(
+          cacheNames
+            .filter((name) => name !== CACHE_NAME)
+            .map((name) => caches.delete(name))
+        )
+      )
+      .then(() => self.clients.claim())
   );
-
-  clients.claim(); // assume controle imediato das abas abertas
 });
 
-// ===============================
-// FETCH — ENTREGA DO CACHE + ONLINE
-// ===============================
 self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  const url = request.url;
 
-  // 🔥 NÃO INTERCEPTAR PEDIDOS DO FIREBASE CLOUD MESSAGING
-  if (event.request.url.includes("fcm.googleapis.com")) {
-      return fetch(event.request); // deixa passar direto
+  // Nunca interceptar requisições não-GET nem serviços do Firebase/FCM/Realtime DB
+  if (
+    request.method !== 'GET' ||
+    url.includes('fcm.googleapis.com') ||
+    url.includes('fcmregistrations.googleapis.com') ||
+    url.includes('firebaseinstallations.googleapis.com') ||
+    url.includes('firebaseio.com') ||
+    url.includes('googleapis.com')
+  ) {
+    return;
   }
 
   event.respondWith(
-      caches.match(event.request)
-          .then((response) => {
-              if (response) {
-                  return response; // retorna do cache
-              }
-              console.log('Service Worker: buscando online:', event.request.url);
-              return fetch(event.request);
-          })
-          .catch(() => caches.match('/index.html'))
+    caches.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).catch(() => {
+        if (request.mode === 'navigate') {
+          return caches.match('/index.html');
+        }
+      });
+    })
   );
 });
