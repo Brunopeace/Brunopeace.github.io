@@ -1,9 +1,9 @@
 {
   "name": "Painel de gestão",
   "short_name": "painel",
-  "id": "/painel/",
-  "scope": "/painel/",
-  "start_url": "/painel/adm.html",
+  "id": "/adm.html",
+  "scope": "/",
+  "start_url": "/adm.html",
   "description": "Painel de gestão administrativa.",
   "display": "standalone",
   "background_color": "#0f172a",
