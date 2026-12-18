@@ -1,22 +1,22 @@
 {
   "name": "Painel de gestão",
   "short_name": "painel",
-  "id": "/Brunopeace.github.io/painel/",
+  "id": "/painel/",
+  "scope": "/painel/",
+  "start_url": "/painel/adm.html",
   "description": "Painel de gestão administrativa.",
-  "start_url": "adm.html",
-  
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "img/icon192.png",
+      "src": "./img/icon192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "img/icon512.png",
+      "src": "./img/icon512.png",
       "sizes": "512x512",
       "type": "image/png"
     }
