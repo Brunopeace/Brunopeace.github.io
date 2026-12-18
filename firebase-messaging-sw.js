@@ -13,24 +13,17 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-/*
- 🔥 IMPORTANTE
- Quando a mensagem vem com o campo `notification`, o Firebase JÁ exibe
- automaticamente a notificação. NÃO podemos chamar showNotification(),
- senão aparecerá DUPLICADA.
-*/
-messaging.onBackgroundMessage(payload => {
+messaging.onBackgroundMessage((payload) => {
     console.log("📩 Mensagem FCM recebida em segundo plano:", payload);
 
-    // Só exibe notificação manual se o payload NÃO tiver notification
     if (!payload.notification) {
-        const notificationTitle = payload.data?.title || "Nova mensagem";
-        const notificationOptions = {
+        const title = payload.data?.title || "Nova mensagem";
+        const options = {
             body: payload.data?.body || "",
-            icon: "/img/icon192.png",
-            badge: "/img/icon192.png",
+            icon: "./img/icon192.png",
+            badge: "./img/icon192.png",
         };
 
-        self.registration.showNotification(notificationTitle, notificationOptions);
+        self.registration.showNotification(title, options);
     }
 });
