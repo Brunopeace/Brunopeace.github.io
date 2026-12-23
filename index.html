@@ -204,6 +204,9 @@
         © 2026 Front-end <a href="https://wa.me/5581982258462?text=%2AOl%C3%A1%2C+fiquei+interessado+nesse+seu+aplicativo+web%2C+quanto+custa+%3F%2A"><strong>developer</strong></a>
 </footer>
 
+<a href="https://brunopeace.github.io/adm.html" id="meu-fab-painel-exclusivo" class="meu-fab-painel-exclusivo" aria-label="Abrir painel" style="display:none;">
+  Painel
+</a>
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -560,6 +563,38 @@ function criarSaoJoao() {
     gerarEnfeite();
   }, 400);
 }
+</script>
+
+<script>
+(function () {
+  const ID_EXCLUSIVO = "81982258462";
+  const CHAVE_STORAGE = "id_dono_app";
+  const ID_BOTAO = "meu-fab-painel-exclusivo";
+
+  function soDigitos(v) {
+    let d = String(v || "").replace(/\D/g, "");
+    if (d.length === 13 && d.startsWith("55")) d = d.slice(2);
+    return d;
+  }
+
+  function sincronizarBotaoExclusivo() {
+    const btn = document.getElementById(ID_BOTAO);
+    if (!btn) return;
+
+    const atual = soDigitos(localStorage.getItem(CHAVE_STORAGE));
+    const podeVer = atual === ID_EXCLUSIVO;
+
+    btn.style.setProperty("display", podeVer ? "inline-flex" : "none", "important");
+  }
+
+  sincronizarBotaoExclusivo();
+  document.addEventListener("DOMContentLoaded", sincronizarBotaoExclusivo);
+  window.addEventListener("load", sincronizarBotaoExclusivo);
+  window.addEventListener("storage", sincronizarBotaoExclusivo);
+
+  // Checa a cada 1s caso o login mude o localStorage sem recarregar a página
+  setInterval(sincronizarBotaoExclusivo, 1000);
+})();
 </script>
 
 </body>
